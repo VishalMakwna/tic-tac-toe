@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-R-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe</title>
+    
+    <style>
+        /* Basic page setup */
+        :root {
+            --cell-size: 100px;
+            --board-color: #333;
+            --cell-bg: #f0f0f0;
+            --player-x-color: #e74c3c;
+            --player-o-color: #3498db;
+            --win-color: #2ecc71;
+            --font-color: #333;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f4f4f4;
+            color: var(--font-color);
+            margin: 0;
+        }
+
+        /* Main game container */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+
+        /* Status display (replaces alerts) */
+        #status-display {
+            font-size: 1.5rem;
+            font-weight: bold;
+            height: 30px; /* Reserve space to prevent layout shift */
+            margin-bottom: 20px;
+        }
+
+        /* Game board (using CSS Grid) */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, var(--cell-size));
+            grid-template-rows: repeat(3, var(--cell-size));
+            gap: 10px;
+            background-color: var(--board-color);
+            border: 10px solid var(--board-color);
+            border-radius: 5px;
+        }
+
+        /* Individual cells */
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background-color: var(--cell-bg);
+            border-radius: 5px;
+            
+            /* Center the 'X' and 'O' */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            
+            font-size: 5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .cell:not(.x):not(.o):hover {
+            background-color: #ddd;
+        }
+
+        /* Player-specific styles */
+        .cell.x {
+            color: var(--player-x-color);
+        }
+
+        .cell.o {
+            color: var(--player-o-color);
+        }
+
+        /* Style for the winning line */
+        .cell.winning-cell {
+            background-color: var(--win-color);
+            color: white; /* Make 'X' or 'O' white on the green background */
+        }
+
+        /* Restart button */
+        #restart-button {
+            margin-top: 25px;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, var(--player-o-color), var(--player-x-color));
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        #restart-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+    </style>
+</head>
+<body>
+
+    <main class="game-container">
+        <h1>Tic-Tac-Toe</h1>
+        
+        <h2 id="status-display">X's Turn</h2>
+        
+        <div class="board">
+            <div class="cell" data-cell-index="0"></div>
+            <div class="cell" data-cell-index="1"></div>
+            <div class="cell" data-cell-index="2"></div>
+            <div class="cell" data-cell-index="3"></div>
+            <div class="cell" data-cell-index="4"></div>
+            <div class="cell" data-cell-index="5"></div>
+            <div class="cell" data-cell-index="6"></div>
+            <div class="cell" data-cell-index="7"></div>
+            <div class="cell" data-cell-index="8"></div>
+        </div>
+        
+        <button id="restart-button">Restart Game</button>
+    </main>
+
+    <script>
+        // --- DOM Elements ---
+        const statusDisplay = document.getElementById('status-display');
+        const board = document.querySelector('.board');
+        const cells = document.querySelectorAll('.cell');
+        const restartButton = document.getElementById('restart-button');
+
+        // --- Game Audio ---
+        // Note: You must have a 'click.wav' file in the same folder
+        const clickAudio = new Audio('click.wav');
+        clickAudio.onerror = () => {
+            console.warn("Could not load 'click.wav'. Make sure the file exists.");
+        };
+
+        // --- Game State Variables ---
+        let gameActive = true;
+        let isPlayerXTurn = true;
+        // Represents the 9 cells, empty strings mean no one has played there
+        let boardState = ["", "", "", "", "", "", "", "", ""];
+
+        // All 8 possible winning combinations (indices of the boardState array)
+        const winningPatterns = [
+            [0, 1, 2], // Top row
+            [3, 4, 5], // Middle row
+            [6, 7, 8], // Bottom row
+            [0, 3, 6], // Left column
+            [1, 4, 7], // Middle column
+            [2, 5, 8], // Right column
+            [0, 4, 8], // Diagonal left-to-right
+            [2, 4, 6]  // Diagonal right-to-left
+        ];
+
+        // --- Functions ---
+
+        /**
+         * Handles what happens when a cell is clicked.
+         */
+        function handleCellClick(event) {
+            const clickedCell = event.target;
+            const cellIndex = parseInt(clickedCell.getAttribute('data-cell-index'));
+
+            // 1. Check if the cell is already played or if the game is over
+            if (boardState[cellIndex] !== "" || !gameActive) {
+                return;
+            }
+
+            // 2. Update our game state
+            const currentPlayer = isPlayerXTurn ? "X" : "O";
+            boardState[cellIndex] = currentPlayer;
+            
+            // 3. Update the UI
+            clickedCell.textContent = currentPlayer;
+            clickedCell.classList.add(currentPlayer.toLowerCase()); // Adds .x or .o class for styling
+            
+            // 4. Play sound
+            clickAudio.play().catch(e => console.warn("Audio play failed"));
+
+            // 5. Check for a win or draw
+            if (checkWin(currentPlayer)) {
+                endGame(false, currentPlayer); // false means it's not a draw
+            } else if (checkDraw()) {
+                endGame(true); // true means it's a draw
+            } else {
+                // 6. If no win/draw, switch turns
+                switchTurn();
+            }
+        }
+
+        /**
+         * Checks if the current player has won.
+         */
+        function checkWin(currentPlayer) {
+            for (const pattern of winningPatterns) {
+                // Check if all three cells in the pattern match the current player
+                const [a, b, c] = pattern;
+                if (boardState[a] === currentPlayer && 
+                    boardState[b] === currentPlayer && 
+                    boardState[c] === currentPlayer) {
+                    
+                    // Highlight the winning cells
+                    cells[a].classList.add('winning-cell');
+                    cells[b].classList.add('winning-cell');
+                    cells[c].classList.add('winning-cell');
+                    
+                    return true; // We found a win
+                }
+            }
+            return false; // No win found
+        }
+
+        /**
+         * Checks if the game is a draw (all cells filled, no winner).
+         */
+        function checkDraw() {
+            // If boardState does NOT include any empty strings, it's full
+            return !boardState.includes("");
+        }
+
+        /**
+         * Switches the active player and updates the status display.
+         */
+        function switchTurn() {
+            isPlayerXTurn = !isPlayerXTurn; // Flip the boolean
+            const nextPlayer = isPlayerXTurn ? "X" : "O";
+            statusDisplay.textContent = `${nextPlayer}'s Turn`;
+        }
+
+        /**
+         * Ends the game, displays the result, and stops further moves.
+         */
+        function endGame(isDraw, winner = null) {
+            gameActive = false; // Stop the game
+            
+            if (isDraw) {
+                statusDisplay.textContent = "It's a Draw!";
+            } else {
+                statusDisplay.textContent = `${winner} Wins! 🥳`;
+            }
+        }
+
+        /**
+         * Resets the game to its initial state.
+         */
+        function restartGame() {
+            // Reset game state
+            gameActive = true;
+            isPlayerXTurn = true;
+            boardState = ["", "", "", "", "", "", "", "", ""];
+            
+            // Reset UI
+            statusDisplay.textContent = "X's Turn";
+            cells.forEach(cell => {
+                cell.textContent = "";
+                cell.classList.remove('x', 'o', 'winning-cell');
+            });
+        }
+
+        // --- Event Listeners ---
+        
+        // Add a click listener to all cells
+        cells.forEach(cell => {
+            cell.addEventListener('click', handleCellClick);
+        });
+        
+        // Add click listener to the restart button
+        restartButton.addEventListener('click', restartGame);
+
+    </script>
+</body>
+</html>
